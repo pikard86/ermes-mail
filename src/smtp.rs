@@ -1,25 +1,28 @@
-﻿
-pub struct Server {}
+﻿pub struct Server {
+    pub port: u16,
+    pub binding_host: String,
+}
 use std::net::{TcpListener, TcpStream};
 
-
 impl Server {
-
-
     fn handle_client(stream: TcpStream) {
         // ...
         println!("Received client connection...");
-
     }
-    pub fn run(&self)  -> std::io::Result<()>{
+    pub fn run(&self) -> std::io::Result<()> {
         println!("Starting SMTP Server...");
-        let listener = TcpListener::bind("127.0.0.1:8080")?;
-
+        let listener = TcpListener::bind(self.get_bindig_address())?;
         // accept connections and process them serially
         for stream in listener.incoming() {
             Server::handle_client(stream?);
         }
         Ok(())
     }
-}
 
+    fn get_bindig_address(&self) -> String {
+        let host = self.binding_host.to_owned();
+        let port = self.port.to_string();
+        let binding_address = format!("{host}:{port}");
+        binding_address
+    }
+}

@@ -3,22 +3,31 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::thread;
 
-const smtp_server: Server = Server {};
+const HELO_CMD: &str = "HELO";
+
+const SERVER_HOST: &'static str = "localhost";
+const SERVER_PORT: u16 = 8080;
 
 fn setup() {
-    thread::spawn(|| _ = smtp_server.run().unwrap());
+    thread::spawn(|| {
+        let smtp_server: Server = Server {
+            binding_host: SERVER_HOST.to_owned(),
+            port: SERVER_PORT,
+        };
+        _ = smtp_server.run().unwrap();
+    });
 }
 
 #[test]
 fn should_respond_to_helo_command() {
     setup();
-    let _command = String::from("HELO");
-    let buf: [u8; 3] = ['a' as u8, ' ' as u8, ' ' as u8];
-
-    if let Ok(mut stream) = TcpStream::connect("127.0.0.1:8080") {
+    let buf = HELO_CMD.as_bytes();
+    let binding_address = format!("{SERVER_HOST}:{SERVER_PORT}");
+    if let Ok(mut stream) = TcpStream::connect(binding_address) {
         println!("Connected to the server!");
-        stream.write(&buf).unwrap();
+        let written_bytes = stream.write(&buf).unwrap();
 
+        assert_eq!(4, written_bytes);
         println!("Sent helo command!");
     } else {
         panic!("Couldn't connect to server...");
