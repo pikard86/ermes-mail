@@ -1,3 +1,14 @@
+mod smtp;
+
+use crate::smtp::Server;
+
+
 fn main() {
-    println!("Hello, world!");
+    const server: Server = Server {};
+
+    server.run();
+
 }
+
+#[cfg(test)]
+mod test {}
