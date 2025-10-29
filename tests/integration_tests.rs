@@ -6,11 +6,13 @@ use std::thread;
 const HELO_CMD: &str = "HELO";
 
 const SERVER_HOST: &'static str = "localhost";
+const SERVER_NAME: &'static str = "smtp.mail.example.com";
 const SERVER_PORT: u16 = 8080;
 
 fn setup() {
     thread::spawn(|| {
         let smtp_server: Server = Server {
+            server_name: SERVER_NAME.to_string(),
             binding_host: SERVER_HOST.to_owned(),
             port: SERVER_PORT,
         };
@@ -18,23 +20,53 @@ fn setup() {
     });
 }
 
+//
+//S: 220 smtp.example.com ESMTP Postfix
+//C: HELO relay.example.org
+//S: 250 Hello relay.example.org, I am glad to meet you
+//C: MAIL FROM:<bob@example.org>
+//S: 250 Ok
+//C: RCPT TO:<alice@example.com>
+//S: 250 Ok
+//C: RCPT TO:<theboss@example.com>
+//S: 250 Ok
+//C: DATA
+//S: 354 End data with <CR><LF>.<CR><LF>
+//C: From: "Bob Example" <bob@example.org>
+//C: To: "Alice Example" <alice@example.com>
+//C: Cc: theboss@example.com
+//C: Date: Tue, 15 Jan 2008 16:02:43 -0500
+//C: Subject: Test message
+//C:
+//C: Hello Alice.
+//C: This is a test message with 5 header fields and 4 lines in the message body.
+//C: Your friend,
+//C: Bob
+//C: .
+//S: 250 Ok: queued as 12345
+//C: QUIT
+//S: 221 Bye
 #[test]
-fn should_respond_to_helo_command() {
+fn should_send_initial_greeting_upon_connection() {
     setup();
-    let buf = HELO_CMD.as_bytes();
-    let binding_address = format!("{SERVER_HOST}:{SERVER_PORT}");
-    if let Ok(mut stream) = TcpStream::connect(binding_address) {
-        println!("Connected to the server!");
-        let written_bytes = stream.write(&buf).unwrap();
-        assert_eq!(4, written_bytes);
-        println!("Sent helo command!");
+    let expected_greetings = b"220 smtp.mail.example.com\r\n";
+    let read_buffer = &mut [0; 27];
+    read_buffer.fill(0);
 
-        let read_buffer: &mut [u8; 256] = &mut [0; 256];
-        read_buffer.fill(46);
+    if let Ok(mut stream) = TcpStream::connect(format!("{SERVER_HOST}:{SERVER_PORT}")) {
         let read_bytes = stream.read(read_buffer).unwrap();
 
-        println!("Received server response size:{}, body:{}", read_bytes,  String::from_utf8(Vec::from(read_buffer)).unwrap());
-        assert_eq!(7, read_bytes);
+        assert_eq!(
+            expected_greetings,
+            read_buffer,
+            "server response does not match the expected greetings: \"{}\", received: \"{}\"",
+            String::from_utf8_lossy(expected_greetings),
+            String::from_utf8_lossy(read_buffer),
+        );
+        //let buf = HELO_CMD.as_bytes();
+        //let written_bytes = stream.write(&buf).unwrap();
+        //assert_eq!(4, written_bytes);
+        //println!("Sent helo command!");
     } else {
         panic!("Couldn't connect to server...");
     }
