@@ -71,3 +71,49 @@ fn should_send_initial_greeting_upon_connection() {
         panic!("Couldn't connect to server...");
     }
 }
+
+#[test]
+fn should_respond_to_helo_command() {
+    setup();
+    let expected_greetings = b"250 Hello relay.example.org, I am glad to meet you\r\n";
+
+
+    if let Ok(mut stream) = TcpStream::connect(format!("{SERVER_HOST}:{SERVER_PORT}")) {
+        let buffer = read_line(&mut stream);
+        let test = String::from_utf8_lossy(buffer.as_slice());
+        println!("buffer: {test}");
+        assert_eq!(
+            expected_greetings.as_slice(),
+            buffer,
+            "server response does not match the expected greetings: \"{}\", received: \"{}\"",
+            String::from_utf8_lossy(expected_greetings),
+            String::from_utf8_lossy(buffer.as_slice()),
+        );
+        //let buf = HELO_CMD.as_bytes();
+        //let written_bytes = stream.write(&buf).unwrap();
+        //assert_eq!(4, written_bytes);
+        //println!("Sent helo command!");
+    } else {
+        panic!("Couldn't connect to server...");
+    }
+}
+
+fn read_line(stream: &mut TcpStream) -> Vec<u8> {
+    let read_buffer = &mut [0; 1];
+    read_buffer.fill(0);
+    let mut end_of_line = false;
+    let mut index: usize = 0;
+    let mut buffer = Vec::new();
+
+    while end_of_line == false {
+        let read_bytes = stream.read(read_buffer).unwrap();
+        if read_bytes > 0 {
+            buffer.push(read_buffer[0]);
+            index += 1;
+        }
+        if read_buffer[0] == '\n' as u8 || read_bytes != 1 {
+            end_of_line = true;
+        }
+    }
+    buffer
+}
